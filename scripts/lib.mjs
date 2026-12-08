@@ -52,13 +52,15 @@ export class Cloudflare {
   }
   async api(path, options) { return (await this.request(path, options))?.result ?? null; }
   async list(path, permission) {
+    // Billing rejects per_page=100 even though other APIs accept it.
+    const perPage = 20;
     const results = []; let page = 1;
     while (true) {
-      const data = await this.request(path + (path.includes('?') ? '&' : '?') + `page=${page}&per_page=100`, { permission });
+      const data = await this.request(path + (path.includes('?') ? '&' : '?') + `page=${page}&per_page=${perPage}`, { permission });
       if (!Array.isArray(data.result)) throw new Error(`Unexpected list response from ${path}`);
       results.push(...data.result);
       const pages = data.result_info?.total_pages;
-      if (pages ? page >= pages : data.result.length < 100) return results;
+      if (pages ? page >= pages : data.result.length < perPage) return results;
       if (++page > 1000) throw new Error('Cloudflare pagination exceeded safety limit');
     }
   }

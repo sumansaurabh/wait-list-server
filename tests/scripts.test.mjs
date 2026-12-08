@@ -101,6 +101,19 @@ test('API errors never echo tokens, secrets or raw response messages', async () 
   const client = new Cloudflare({ token: 'PRIVATE-TOKEN', account: 'a'.repeat(32) }, async () => Response.json({ success: false, errors: [{ code: 10000, message: 'PRIVATE-TOKEN secret subscriber@example.com' }] }, { status: 403 }));
   await assert.rejects(client.api('/accounts/a/d1/database', { permission: 'D1 > Edit' }), e => e.message.includes('D1 > Edit') && !/PRIVATE|secret|subscriber/.test(e.message));
 });
+test('API lists use billing-compatible page sizes and collect every page', async () => {
+  const requested = [];
+  const client = new Cloudflare({ token: 'private', account: 'a'.repeat(32) }, async url => {
+    const query = new URL(url).searchParams;
+    assert.equal(query.get('per_page'), '20');
+    const page = Number(query.get('page')); requested.push(page);
+    return Response.json({ success: true, result: page === 1 ? Array.from({ length: 20 }, (_, id) => ({ id })) : [{ id: 20 }], result_info: { total_pages: 2 } });
+  });
+  const result = await client.list('/accounts/a/subscriptions', 'Billing > Read');
+  assert.deepEqual(requested, [1, 2]);
+  assert.equal(result.length, 21);
+  assert.equal(result[20].id, 20);
+});
 test('credentials and hostname validation fail before provisioning', () => {
   assert.throws(() => credentials({}), /Missing environment variables/);
   assert.throws(() => credentials({ CLOUDFLARE_API_TOKEN: 'private', CLOUDFLARE_ACCOUNT_ID: 'bad' }), /32-character/);
