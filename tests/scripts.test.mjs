@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assertFreeSubscriptions, Cloudflare, credentials, hostnames } from '../scripts/lib.mjs';
-import { provision } from '../scripts/provision.mjs';
+import { provision, finalizeWorkerAccess } from '../scripts/provision.mjs';
+import { waitForReady } from '../scripts/verify.mjs';
 
 class Account {
   account = 'a'.repeat(32);
@@ -67,6 +68,21 @@ test('a crash after a create is recovered from recorded intent without duplicati
   assert.equal(client.databases.length, 1); assert.equal(client.apps.length, 1); assert.equal(client.policies.length, 1);
   assert.equal(state.database_id, client.databases[0].uuid);
 });
+test('Access attaches only to the owned Worker, keeps public paths, and survives redeployment', async () => {
+  const { client, state, args } = setup(); await provision(args);
+  client.workers.push({ id: state.worker_name, tag: 'b'.repeat(32) }); client.marker = state.installation_id;
+  await finalizeWorkerAccess(args);
+  const destination = client.apps[0].destinations[0];
+  assert.equal(destination.type, 'worker'); assert.equal(destination.worker_id, 'b'.repeat(32));
+  assert.deepEqual(destination.overrides, ['/health', '/openapi.json', '/v1/waitlist/*'].map(path_pattern => ({ behavior: 'public', path_pattern })));
+  assert(!Object.hasOwn(client.writes.at(-1).body, 'domain'));
+  await provision(args);
+  assert.deepEqual(client.apps[0].destinations, [destination]);
+  assert.equal(client.apps.length, 1);
+  client.marker = 'another-installation'; const before = client.writes.length;
+  await assert.rejects(finalizeWorkerAccess(args), /ownership mismatch/);
+  assert.equal(client.writes.length, before);
+});
 test('paid or unidentifiable Workers subscriptions stop all resource writes', async () => {
   for (const label of ['WORKERS_PAID', 'workers_standard', 'TEAMS_ENT']) {
     const { client, args } = setup(); client.subscriptions = [{ rate_plan: { id: label } }];
@@ -118,4 +134,19 @@ test('credentials and hostname validation fail before provisioning', () => {
   assert.throws(() => credentials({}), /Missing environment variables/);
   assert.throws(() => credentials({ CLOUDFLARE_API_TOKEN: 'private', CLOUDFLARE_ACCOUNT_ID: 'bad' }), /32-character/);
   for (const value of ['https://example.com', '*.example.com', 'example.com/path', 'example.com:443']) assert.throws(() => hostnames(value));
+});
+test('readiness waits for routing and Access, and never accepts an unprotected admin response', async () => {
+  const state = { worker_url: 'https://service.example.com', api_base: 'https://service.example.com', access_team_domain: 'https://team.cloudflareaccess.com' };
+  let round = 0, pauses = 0;
+  const fetcher = async url => {
+    const path = new URL(url).pathname;
+    if (path === '/health') round++;
+    if (round === 1) return new Response(null, { status: 404 });
+    if (path !== '/admin/') return new Response(null, { status: 200 });
+    return new Response(null, round === 2 ? { status: 401 } : { status: 302, headers: { Location: state.access_team_domain + '/login' } });
+  };
+  await waitForReady(state, { fetcher, attempts: 3, pause: async () => { pauses++; }, log: () => {} });
+  assert.equal(pauses, 2);
+  await assert.rejects(waitForReady(state, { fetcher: async () => new Response(null, { status: 200 }), attempts: 1, log: () => {} }), /Access login did not become ready/);
+  await assert.rejects(waitForReady(state, { fetcher: async url => new Response(null, new URL(url).pathname === '/admin/' ? { status: 302, headers: { Location: 'https://untrusted.example.com/login' } } : { status: 200 }), attempts: 1, log: () => {} }), /Access login did not become ready/);
 });

@@ -127,9 +127,33 @@ async function ensureAccess(client, base, state, hosts, emails, env, save) {
     const domains = [other.domain, ...(other.destinations || []).map(d => d.uri), ...(other.self_hosted_domains || [])].filter(Boolean);
     if (domains.some(d => hosts.some(h => d === h || d === h + '/admin' || d === h + '/*'))) throw new Error('An unrelated Access application already protects this hostname or admin path. It was left unchanged.');
   }
-  const appBody = { name: state.access_name, type: 'self_hosted', domain: hosts[0] + '/admin', destinations: hosts.map(h => ({ type: 'public', uri: h + '/admin' })), session_duration: '8h', auto_redirect_to_identity: true, allowed_idps: [otp.id], app_launcher_visible: false, policies: [{ id: policy.id, precedence: 1 }], http_only_cookie_attribute: true, same_site_cookie_attribute: 'lax' };
+  const appBody = accessApplicationBody(state, hosts);
   app = await client.api(base + '/access/apps' + (app ? '/' + app.id : ''), { method: app ? 'PUT' : 'POST', body: appBody, permission: permissions.apps });
   if (!app.aud) throw new Error('Access application did not return its JWT audience.');
   state.access_application_id = app.id; await save(state);
   return { id: app.id, aud: app.aud, teamDomain: 'https://' + org.auth_domain };
+}
+
+function accessApplicationBody(state, hosts) {
+  // Worker destinations also cover workers.dev without relying on hostname routing.
+  // Cloudflare rejects combining a legacy domain with a Worker destination.
+  const target = state.worker_id
+    ? { destinations: [{ type: 'worker', worker_id: state.worker_id, overrides: ['/health', '/openapi.json', '/v1/waitlist/*'].map(path_pattern => ({ behavior: 'public', path_pattern })) }] }
+    : { domain: hosts[0] + '/admin', destinations: hosts.map(h => ({ type: 'public', uri: h + '/admin' })) };
+  return { name: state.access_name, type: 'self_hosted', ...target, session_duration: '8h', auto_redirect_to_identity: true, allowed_idps: [state.access_idp_id], app_launcher_visible: false, policies: [{ id: state.access_policy_id, precedence: 1 }], http_only_cookie_attribute: true, same_site_cookie_attribute: 'lax' };
+}
+
+export async function finalizeWorkerAccess({ client, state, save }) {
+  const base = `/accounts/${client.account}`;
+  const worker = (await client.list(base + '/workers/scripts', permissions.workers)).find(w => w.id === state.worker_name);
+  if (!/^[a-f0-9]{32}$/i.test(worker?.tag || '')) throw new Error('Published Worker did not return its resource ID.');
+  const settings = await client.api(base + `/workers/scripts/${state.worker_name}/settings`, { permission: permissions.workers });
+  if (!settings.bindings?.some(b => b.name === 'WAITLIST_INSTALLATION_ID' && b.text === state.installation_id)) throw new Error('Worker ownership mismatch while attaching Access.');
+  const appPath = base + `/access/apps/${state.access_application_id}`;
+  const app = await client.api(appPath, { permission: permissions.apps });
+  if (app.name !== state.access_name || app.aud !== state.access_aud) throw new Error('Access ownership mismatch while attaching the Worker.');
+  state.worker_id = worker.tag;
+  await save(state);
+  const updated = await client.api(appPath, { method: 'PUT', body: accessApplicationBody(state, []), permission: permissions.apps });
+  if (updated.aud !== state.access_aud) throw new Error('Access audience changed unexpectedly. Rerun deployment to synchronize authentication.');
 }

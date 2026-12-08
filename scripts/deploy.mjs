@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { chmod, unlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { Cloudflare, credentials, lockDeployment, readJSON, root, run, saveJSON, statePath, wrangler } from './lib.mjs';
-import { provision } from './provision.mjs';
+import { provision, finalizeWorkerAccess } from './provision.mjs';
 import { verify } from './verify.mjs';
 import { loadConfiguration } from './configuration.mjs';
 
@@ -41,6 +41,10 @@ async function main() {
     await saveJSON(secretsPath, secrets); await chmod(secretsPath, 0o600);
     wrangler(['secret', 'bulk', secretsPath, ...common]);
     await unlink(secretsPath);
+    if (process.env.ACCESS_MANUAL !== '1') {
+      console.log('Attaching Access to this Worker; only health, OpenAPI, and signup paths stay public.');
+      await finalizeWorkerAccess({ client, state, save: s => saveJSON(statePath, s) });
+    }
     state.deployed_at = new Date().toISOString(); await saveJSON(statePath, state);
     await verify(state);
     console.log(JSON.stringify({ api_url: state.api_base + '/v1/waitlist/:project', admin_url: state.api_base + '/admin/', worker_name: state.worker_name, d1_database_id: state.database_id, turnstile_site_key: state.turnstile_site_key, access_application_id: state.access_application_id, access_policy_id: state.access_policy_id, estimated_monthly_cost: '$0 within Cloudflare Free limits' }, null, 2));

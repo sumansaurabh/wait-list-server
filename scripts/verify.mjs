@@ -4,8 +4,27 @@ import { Cloudflare, credentials, readJSON, statePath } from './lib.mjs';
 import { loadConfiguration } from './configuration.mjs';
 
 const assert = (condition, message) => { if (!condition) throw new Error('Verification failed: ' + message); };
-export async function verify(state, { fetcher = fetch, client, log = console.log } = {}) {
+export async function waitForReady(state, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 24, log = console.log } = {}) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const checks = await Promise.all([...new Set([state.worker_url, state.api_base])].map(async base => {
+        const get = path => fetcher(base + path, { redirect: 'manual', signal: AbortSignal.timeout(15000) });
+        const [health, spec, admin] = await Promise.all(['/health', '/openapi.json', '/admin/'].map(get));
+        let location; try { location = new URL(admin.headers.get('Location')); } catch {}
+        const ready = health.status === 200 && spec.status === 200 && [302, 303, 307].includes(admin.status) && location?.origin === state.access_team_domain;
+        await Promise.all([health, spec, admin].map(response => response.body?.cancel()));
+        return ready;
+      }));
+      if (checks.every(Boolean)) return;
+    } catch { /* DNS, Worker routing, and Access propagate independently. */ }
+    if (attempt === 0) log('Waiting for Worker routing and the Access login redirect to become ready.');
+    if (attempt + 1 < attempts) await pause(5000);
+  }
+  throw new Error('Verification failed: Worker routing or Access login did not become ready. Admin JWT protection remains enabled. Check Zero Trust > Settings > Cloudflare One plan: an existing team may still need Free plan activation. Then rerun verification.');
+}
+export async function verify(state, { fetcher = fetch, client, log = console.log, readiness = {} } = {}) {
   assert(state.api_base && state.worker_url, 'no deployed URL recorded');
+  await waitForReady(state, { fetcher, log, ...readiness });
   const bases = [...new Set([state.worker_url, state.api_base])];
   for (const base of bases) {
     const get = (path, options = {}) => fetcher(base + path, { ...options, redirect: 'manual', signal: AbortSignal.timeout(15000) });

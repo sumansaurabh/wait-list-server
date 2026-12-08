@@ -32,6 +32,7 @@ Cloudflare may show Write instead of Edit, or separate Access Apps/Policies/Orga
 
 - **No workers.dev subdomain:** initialize it under **Workers & Pages**. The script reads this account-wide setting but does not choose it for the user.
 - **No Zero Trust team:** set an available `ACCESS_TEAM_NAME` in `.env` so the script can attempt creation, or finish **Zero Trust → Free** onboarding in the dashboard. Cloudflare may require account/payment details even for Free; the user completes that step. Existing teams are discovered automatically. [Onboarding](https://developers.cloudflare.com/cloudflare-one/setup/).
+- **Access app exists but admin returns 401 instead of a login redirect:** check **Zero Trust → Settings → Cloudflare One plan**. An existing team domain does not mean a plan is active. If it says **No plan has been chosen yet**, choose **Zero Trust Free ($0)** and guide the user through Cloudflare's activation screen. Payment details or final checkout/terms remain a human step. Then rerun verification; do not replace resources or disable JWT checks.
 - **403 / permission error:** add the exact permission named in the error and confirm the token covers the chosen account. Keep the same `.deploy` state and rerun.
 - **Paid or unrecognized plan:** the script stops. Check Workers/Zero Trust plan status and Billing Read access. Do not weaken this guard or change subscriptions automatically.
 - **Worker name collision:** use a distinct `WORKER_NAME` before provisioning. If ownership state is already recorded for another installation, retain it and use a separate checkout.
@@ -60,11 +61,11 @@ ACCESS_AUD=your-application-aud
 # ACCESS_APPLICATION_ID=your-application-id
 ```
 
-Create a self-hosted application for `<worker-host>/admin`, plus `<custom-host>/admin` if applicable. Allow only the admin emails and configure a login provider. Do not protect the whole hostname: signup endpoints must stay public. Keep these variables on every deploy and synchronize the Access policy with `ADMIN_EMAILS` yourself. In manual mode the two Access write permissions above are unnecessary; the other four are still required.
+Create a self-hosted application targeting this Worker, allow only the admin emails, and configure a login provider. Add public path overrides for `/health`, `/openapi.json`, and `/v1/waitlist/*`; keep every admin path protected. The automatic deployer configures this after publishing the Worker. For custom domains, a hostname application protecting `/admin` is also supported. Keep manual variables on every deploy and synchronize the Access policy with `ADMIN_EMAILS` yourself. In manual mode the two Access write permissions above are unnecessary; the other four are still required. [Worker Access and path overrides](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
 
 ## Completion and cost
 
-The deployer prints the actual API/admin URLs and saves resource IDs in `.deploy/resources.json`. It checks health, OpenAPI, admin login redirects, CORS, and invalid CAPTCHA rejection using a temporary project. It does not complete a real human signup or email-code login.
+The deployer prints the actual API/admin URLs and saves resource IDs in `.deploy/resources.json`. It retries readiness checks while Worker/Access settings propagate, then checks health, OpenAPI, admin login redirects, CORS, and invalid CAPTCHA rejection using a temporary project. If propagation takes longer, rerun verification. It does not complete a real human signup or email-code login.
 
 Expected infrastructure cost is $0 within the account's free limits. Workers allows 100,000 requests/day and 10 ms CPU/request. D1 allows 5 million rows read/day, 100,000 written/day, and 500 MB per database. One signup uses multiple writes. Turnstile Free allows 20 widgets/account and 10 configured hostnames/widget. Quota exhaustion can stop requests; no automatic paid upgrade is enabled.
 
