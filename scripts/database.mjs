@@ -2,9 +2,11 @@ import { mkdir, chmod, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { assertFreeSubscriptions, Cloudflare, credentials, readJSON, root, statePath, wrangler, saveJSON } from './lib.mjs';
+import { loadConfiguration } from './configuration.mjs';
 
 process.umask(0o077);
 async function main() {
+  await loadConfiguration();
   const auth = credentials();
   const state = await readJSON(statePath);
   if (state.account_id !== auth.account) throw new Error('Account differs from the recorded deployment.');

@@ -1,13 +1,13 @@
 # Operations
 
-These commands assume you completed [SETUP.md](SETUP.md), kept `.env`, and still have the installation's `.deploy/resources.json`. Run them from the repository root. Credentials are loaded explicitly so the commands work with the setup guide's `.env` approach.
+These commands assume you completed [SETUP.md](SETUP.md), kept `.env`, and still have the installation's `.deploy/resources.json`. Run them from the repository root. The command entry points load `.env` automatically; exported variables take precedence.
 
 ## Update the service
 
 ```sh
 git pull --ff-only
 npm ci
-node --env-file=.env scripts/deploy.mjs
+npm run deploy
 ```
 
 Use the same checkout or securely copy its deployment state when moving machines. The script reuses its resources, backs up an existing installation before migrations, and applies only pending migrations. It does not remove subscriber data or automatically adopt an unrelated Worker. Coordinate deployments across computers; the deployment lock is local to one checkout.
@@ -27,7 +27,7 @@ Exports use a timestamp upper bound, not a transactional snapshot. Concurrent de
 ## Back up the database
 
 ```sh
-node --env-file=.env scripts/database.mjs backup
+npm run backup
 ```
 
 The command writes a full SQL backup to `backups/` and prints the filename. D1 may briefly be unavailable during the export. Backups contain subscriber data as plaintext SQL; keep an encrypted copy somewhere private outside this computer. The script does not schedule offsite backups or provision storage.
@@ -37,7 +37,7 @@ Keep private copies of `.env`, `.deploy/resources.json`, and `.deploy/wrangler.j
 ## Restore into a new database
 
 ```sh
-node --env-file=.env scripts/database.mjs restore /absolute/path/to/backup.sql
+npm run restore -- /absolute/path/to/backup.sql
 ```
 
 Use a trusted backup file. Restore creates a **new** D1 database, imports the SQL, and checks database integrity and foreign keys. It consumes a free database slot and storage. It does not change the production binding.
@@ -77,7 +77,7 @@ The application avoids logging subscriber data or secrets, and Worker request ob
 
 ```sh
 npm run check
-node --env-file=.env scripts/verify.mjs
+npm run verify
 ```
 
 The live verifier checks authentication redirects, CORS, and rejected CAPTCHA requests using a temporary project. Complete a browser signup separately to test a successful challenge. You can supply `ADMIN_ACCESS_JWT` as an environment variable for an additional authenticated admin API check; the verifier does not save it.

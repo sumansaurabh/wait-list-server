@@ -1,0 +1,1 @@
+Read the repository's AGENTS.md before working. It is the canonical setup and development workflow. For a deployment request, follow it through configuration, pinned dependency installation, provisioning, deployment, and verification. Use cloud.md only for missing Cloudflare details. Never place credentials in chat, source control, or command arguments.

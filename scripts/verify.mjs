@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { Cloudflare, credentials, readJSON, statePath } from './lib.mjs';
+import { loadConfiguration } from './configuration.mjs';
 
 const assert = (condition, message) => { if (!condition) throw new Error('Verification failed: ' + message); };
 export async function verify(state, { fetcher = fetch, client, log = console.log } = {}) {
@@ -48,5 +49,5 @@ export async function verify(state, { fetcher = fetch, client, log = console.log
   log('Live checks passed. A real browser signup still requires a human Turnstile challenge on an authorized frontend.');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  readJSON(statePath).then(s => verify(s)).catch(e => { console.error(e.code === 'ENOENT' ? 'No deployment state. Run npm run deploy first.' : e.message); process.exitCode = 1; });
+  loadConfiguration().then(() => readJSON(statePath)).then(s => verify(s)).catch(e => { console.error(e.code === 'ENOENT' ? 'No deployment state. Run npm run deploy first.' : e.message); process.exitCode = 1; });
 }

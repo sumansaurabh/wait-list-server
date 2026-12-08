@@ -4,9 +4,11 @@ import { resolve } from 'node:path';
 import { Cloudflare, credentials, lockDeployment, readJSON, root, run, saveJSON, statePath, wrangler } from './lib.mjs';
 import { provision } from './provision.mjs';
 import { verify } from './verify.mjs';
+import { loadConfiguration } from './configuration.mjs';
 
 process.umask(0o077);
 async function main() {
+  await loadConfiguration();
   const auth = credentials();
   const release = await lockDeployment();
   const secretsPath = resolve(root, '.deploy/secrets.json');

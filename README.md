@@ -1,124 +1,61 @@
 # Waitroom
 
-One waitlist service for all your products. Each frontend submits to the same API, using a project slug to keep signups separate.
+A shared waitlist API and admin dashboard for your products. One Cloudflare Worker serves both; D1 stores signups, Turnstile protects submissions, and Cloudflare Access restricts admin access.
 
-Waitroom runs on a single Cloudflare Worker. D1 stores the data, Turnstile checks signup requests, and Cloudflare Access protects the admin dashboard. The dashboard is served by the same Worker; there is no separate frontend to deploy.
+## Give it to your agent
 
-## What you can do
+Clone the repo, open it in Claude Code, Codex, Gemini CLI, or another coding agent, and ask:
 
-- Create projects with their own allowed origins and metadata.
-- Collect email, name, metadata, signup source, and creation time.
-- Search, filter, delete, and export subscribers as CSV or JSON.
-- Archive projects without losing their subscribers.
-- Copy a complete frontend signup form from the dashboard.
+> Read AGENTS.md. Set up and deploy Waitroom to my Cloudflare account. Ask for missing details, save credentials privately, install dependencies, and verify the deployment.
 
-An email can join multiple projects, but only once per project. There is no application limit on project count; Cloudflare's storage and usage limits still apply.
+The agent follows [AGENTS.md](AGENTS.md). It collects only missing account/token details, admin emails, and frontend hostnames. The bootstrap installs pinned npm dependencies and deploys the service. Cloudflare sign-in or account onboarding may need a manual step; the agent should resume afterward.
 
-## How it works
+[Launch commands and direct setup](SETUP.md) · [Cloudflare inputs and permissions](cloud.md)
+
+## What you get
+
+- Multiple projects with unique slugs, allowed origins, and metadata.
+- Email deduplication per project, subscriber search, deletion, and CSV/JSON exports.
+- Project archiving and copyable frontend signup forms.
+- Server-side CAPTCHA checks, IP/project rate limits, and Access JWT validation.
 
 ```mermaid
 flowchart LR
-    Frontend[Product frontend] -->|Signup with Turnstile token|Signup
+    Frontend[Product frontend] -->|Signup and Turnstile token|API
     Admin[Admin browser] --> Access[Cloudflare Access]
     Access --> Dashboard
     subgraph Worker[One Cloudflare Worker]
-        Signup[Public signup API]
-        Dashboard[Admin dashboard and API]
+        API[Public signup API]
+        Dashboard[Private admin dashboard]
     end
-    Signup -->|Verify token|Turnstile[Cloudflare Turnstile]
-    Signup --> Database[(D1 database)]
-    Dashboard --> Database
+    API -->|Verify token|Turnstile[Turnstile]
+    API --> DB[(D1)]
+    Dashboard --> DB
 ```
 
-| Route | Who can use it |
-| --- | --- |
-| `POST /v1/waitlist/:project` | Frontends with an allowed origin and a valid Turnstile token |
-| `/admin` and everything below it | Admins signed in through Cloudflare Access |
-| `/health`, `/openapi.json` | Anyone; these routes contain no subscriber data |
+`POST /v1/waitlist/:project` accepts an email and fresh Turnstile token; name, source, and metadata are optional. No private API key belongs in a frontend. Create a project after deployment and copy its **Integration** form. New and duplicate registrations receive the same response.
 
-By default, admin sign-in uses a one-time email code. The deployment creates an Access policy for the exact emails in `ADMIN_EMAILS`. The Worker also checks the JWT signature, issuer, audience, expiry, and admin email. Missing or invalid authentication blocks admin access.
+Every `/admin` route requires Cloudflare Access in production. The default login uses a code emailed to an allowed admin address. Public health and OpenAPI routes contain no subscriber data.
 
-Public signups require server-side Turnstile verification with the expected hostname and project action. CORS is checked against the project's exact origins. IP and project rate limits reduce abuse. New and duplicate emails receive the same success response.
+## Run without an agent
 
-## Run locally
-
-Install Node.js **22.12 or later**, then run:
+With Node.js 22.12+ and npm:
 
 ```sh
-git clone https://github.com/sumansaurabh/wait-list-server.git
-cd wait-list-server
+node scripts/setup.mjs
+```
+
+This asks for missing configuration, stores `.env` privately, installs dependencies, and deploys. It must run in a terminal for hidden token entry. For local UI work only:
+
+```sh
 npm ci
 npm run dev
 ```
 
-Open [http://127.0.0.1:8787/admin/](http://127.0.0.1:8787/admin/).
+Open `http://127.0.0.1:8787/admin/`. Local admin access skips sign-in on loopback and uses separate data. Production keeps Access authentication.
 
-This starts a local database and a development dashboard bound to your computer's loopback address. Local admin access skips sign-in. Production uses a separate entry point and requires Cloudflare Access. Local projects are not copied to production, and public signup testing still needs valid Turnstile configuration.
+## Limits and maintenance
 
-## Deploy to Cloudflare
+Expected cost is $0 within Cloudflare Free limits; the deployer never enables a paid plan. Project count has no software cap, but database capacity and account quotas apply. The service shares one free Turnstile widget, with up to 10 configured hostnames. See [cloud.md](cloud.md#completion-and-cost).
 
-Follow the [setup guide](SETUP.md). It covers account preparation, API token permissions, environment variables, deployment, and the first real signup.
-
-The deployment script creates the service's resources, applies database migrations, configures admin authentication, and checks the deployed endpoints. It refuses conflicting Worker names and does not upgrade subscriptions. Use the same deployment state when updating an existing installation.
-
-## Frontend integration
-
-After deployment, create a project in the dashboard and open **Integration**. Copy the generated HTML form into your product frontend. It includes the public Turnstile site key, project action, request code, and token reset handling. No private API key goes into the frontend.
-
-The request itself looks like this:
-
-```ts
-async function joinWaitlist(turnstileToken: string) {
-  const response = await fetch(
-    'https://central-waitlist.YOUR-SUBDOMAIN.workers.dev/v1/waitlist/my-product',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: 'person@example.com',
-        name: 'Person',
-        metadata: { campaign: 'launch' },
-        source: '/landing',
-        turnstile_token: turnstileToken
-      })
-    }
-  );
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
-  return result;
-}
-```
-
-For this example, the project slug is `my-product` and the Turnstile action must be `waitlist-my-product`. Obtain a fresh token for each submission attempt. Only `email` and `turnstile_token` are required. See [openapi.json](openapi.json) for all fields, limits, and responses.
-
-## Cost and limits
-
-Expected cost is **$0/month on Cloudflare Free while the account stays within its limits**. The deployment stops if it finds a paid or unrecognized Workers or Zero Trust subscription. It never enables a paid plan.
-
-| Service | Main free limits |
-| --- | --- |
-| Workers | 100,000 requests/day; 10 ms CPU per request |
-| D1 | 5 million rows read/day; 100,000 rows written/day; 500 MB per database |
-| Turnstile | 20 widgets/account; 10 configured hostnames/widget |
-
-Workers and D1 daily allowances are shared across the account. One signup uses several database writes, so the D1 write allowance is not a signup allowance. Quota exhaustion can make the service unavailable. Waitroom shares one Turnstile widget across projects; unrelated frontend domains must fit that widget's hostname limit.
-
-Limits checked on 8 December 2026: [Workers](https://developers.cloudflare.com/workers/platform/limits/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), [Turnstile](https://developers.cloudflare.com/turnstile/plans/).
-
-## Development checks
-
-```sh
-npm run check                 # TypeScript, tests, and production bundle
-npx playwright install chromium
-npm run test:browser          # Desktop and mobile dashboard tests
-```
-
-Cloudflare network calls are mocked in the Worker tests. Browser tests use sample data. GitHub Actions runs `npm run check` and a production-dependency audit on pushes and pull requests. Live deployment checks still require a configured Cloudflare account.
-
-## Documentation
-
-- [Setup](SETUP.md): deploy the service and connect your first frontend.
-- [Operations](OPERATIONS.md): updates, exports, backups, recovery, and data limits.
-- [OpenAPI specification](openapi.json): public and admin API reference.
-
-Keep credentials, deployment state, and backups out of Git. Their local paths are covered by `.gitignore`.
+Use `npm run check` for source changes. [OPERATIONS.md](OPERATIONS.md) covers updates, exports, and database recovery. [openapi.json](openapi.json) is the API reference. Credentials and deployment state remain local and gitignored.

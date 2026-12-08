@@ -7,10 +7,12 @@
     "node": ">=22.12"
   },
   "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "setup:check": "node scripts/setup.mjs --check --json",
     "dev": "npm run db:local && wrangler dev --config wrangler.dev.json --local --ip 127.0.0.1",
     "dev:production": "wrangler dev --local --ip 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && node --test tests/scripts.test.mjs tests/backup-roundtrip.test.mjs",
+    "test": "vitest run && node --test tests/scripts.test.mjs tests/backup-roundtrip.test.mjs tests/setup.test.mjs",
     "check": "npm run typecheck && npm test && npm run build",
     "build": "wrangler deploy --dry-run --outdir dist",
     "deploy": "node scripts/deploy.mjs",
