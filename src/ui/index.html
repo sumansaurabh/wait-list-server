@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light"><title>Waitroom · Your launch, in good company</title>
+  <link rel="stylesheet" href="/admin/styles.css"><script src="/admin/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/admin/"><span class="brand-icon">w.</span> waitroom<span class="tag">ADMIN</span></a><a class="quiet" href="/cdn-cgi/access/logout">Sign out ↗</a></header>
+  <main>
+    <section class="intro"><div><p class="eyebrow">A LITTLE INTEREST. A BIG BEGINNING.</p><h1>Your next launch starts here<span>.</span></h1><p class="muted">One home for everyone waiting on what you build next.</p></div><button id="new-project" class="primary">＋ New project</button></section>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <section class="stats" aria-label="Overview">
+      <div><span>Total subscribers</span><strong id="total-count">—</strong><small>Across all your projects</small></div>
+      <div><span>Active projects</span><strong id="active-count">—</strong><small>Open for their next chapter</small></div>
+      <div><span>Selected project</span><strong id="selected-count">—</strong><small id="selected-caption">All projects</small></div>
+    </section>
+    <div class="workspace">
+      <aside><div class="section-label">YOUR PROJECTS</div><button id="all-projects" class="project-item selected"><span>All projects</span><span id="project-total">—</span></button><div id="projects"></div><p class="aside-note">Independent of your stack.<br>Ready for your next idea.</p></aside>
+      <section class="content">
+        <div class="content-title"><div><p class="eyebrow" id="view-label">THE PEOPLE BEHIND THE NUMBERS</p><h2 id="view-title">All subscribers</h2></div><div class="actions"><button id="settings" hidden>Settings</button><button id="integration" hidden>Integration ↗</button><button id="export">Export ↓</button></div></div>
+        <form id="filters" class="filters"><label class="search">Search subscribers<input id="search" name="q" type="search" placeholder="Search name or email…" maxlength="200"></label><label>Source<input name="source" placeholder="Any source" maxlength="200"></label><label>From<input name="from" type="date"></label><label>Through<input name="until" type="date"></label><button type="submit">Apply</button><button type="reset" class="quiet">Reset</button></form>
+        <div class="table-wrap"><table><thead><tr><th>Subscriber</th><th>Project</th><th>Source</th><th>Joined</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="subscribers"></tbody></table><div id="empty" class="empty" hidden><span>↗</span><h3>Every launch starts with one.</h3><p>Create a project and add the signup form to your frontend.<br>Your first subscribers will appear here.</p></div></div>
+        <footer class="pagination"><span id="page-label">Loading subscribers…</span><div><button id="previous" disabled>← Previous</button><button id="next" disabled>Next →</button></div></footer>
+      </section>
+    </div>
+    <footer class="page-footer"><span>Small beginnings, thoughtfully organized.</span><span>Cloudflare Access secured <span class="dot"></span></span></footer>
+  </main>
+  <dialog id="project-dialog"><form id="project-form"><div class="dialog-title"><h2 id="project-dialog-title">New project</h2><button type="button" class="close" data-close aria-label="Close">×</button></div><p class="muted">Give your next idea a place to gather.</p><label>Name<input name="name" required maxlength="100" placeholder="My next big thing"></label><label>Project slug<input name="slug" required pattern="[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?" maxlength="48" placeholder="my-product"><small>Permanent identifier used in your API endpoint.</small></label><label>Description<textarea name="description" maxlength="500" rows="2"></textarea></label><label>Allowed frontend origins<textarea name="origins" required rows="3" placeholder="https://example.com&#10;https://app.example.com"></textarea><small>One exact origin per line. No paths, wildcards, or trailing slash.</small></label><label>Project metadata (JSON object)<textarea name="metadata" rows="3" spellcheck="false">{}</textarea></label><label id="status-field" hidden>Status<select name="status"><option value="active">Active — accepting signups</option><option value="archived">Archived — signups closed</option></select></label><p id="project-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save project</button></div></form></dialog>
+  <dialog id="integration-dialog" class="wide"><div class="dialog-title"><h2>Connect your frontend</h2><button class="close" data-close aria-label="Close">×</button></div><p class="muted">A public site key and a single endpoint. No server API key.</p><label>Project endpoint<div class="copy-row"><input id="endpoint" readonly><button id="copy-endpoint">Copy</button></div></label><div id="hostname-note" class="notice"></div><p class="muted">Place this form on an allowed origin. Turnstile action and hostname are verified on every submission.</p><pre><code id="snippet"></code></pre><div class="dialog-actions"><button id="copy-snippet" class="primary">Copy integration snippet</button></div></dialog>
+  <dialog id="export-dialog"><div class="dialog-title"><h2>Export subscribers</h2><button class="close" data-close aria-label="Close">×</button></div><p class="muted">Includes the current project and filters. All pages are downloaded into one file. Large exports may use significant browser memory.</p><div class="dialog-actions"><button data-format="csv">Download CSV</button><button data-format="json" class="primary">Download JSON</button></div><p id="export-status" role="status"></p></dialog>
+  <dialog id="subscriber-dialog"><div class="dialog-title"><h2>Subscriber details</h2><button class="close" data-close aria-label="Close">×</button></div><pre id="subscriber-detail"></pre></dialog>
+</body></html>

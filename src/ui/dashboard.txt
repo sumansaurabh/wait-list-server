@@ -1,0 +1,160 @@
+const $ = (s, root = document) => root.querySelector(s);
+const state = { projects: [], selected: null, config: null, cursor: null, next: null, history: [], page: 1, filters: new URLSearchParams(), request: 0 };
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+function notice(message, error = false) { const n = $('#notice'); n.textContent = message; n.classList.toggle('error', error); n.hidden = !message; }
+async function api(path, options = {}) {
+  const response = await fetch('/admin/api' + path, { ...options, redirect: 'error', headers: { 'Content-Type': 'application/json', 'X-Admin-Request': '1', ...options.headers } });
+  if (!response.ok) { let message = 'Request failed. Refresh to sign in again if your session expired.'; try { message = (await response.json()).error || message; } catch {} throw new Error(message); }
+  return response.status === 204 ? null : response.json();
+}
+function guarded(fn) { return async (...args) => { try { await fn(...args); } catch (e) { notice(e.message || 'Something went wrong', true); } }; }
+async function refreshProjects() {
+  const projects = []; let next = null;
+  do { const data = await api('/projects?limit=200' + (next ? '&after=' + encodeURIComponent(next) : '')); projects.push(...data.projects); next = data.next; } while (next);
+  state.projects = projects;
+  const stats = await api('/stats');
+  $('#total-count').textContent = stats.subscribers.toLocaleString(); $('#active-count').textContent = stats.active_projects.toLocaleString(); $('#project-total').textContent = stats.projects;
+  renderProjects();
+}
+function renderProjects() {
+  const list = $('#projects'); list.replaceChildren();
+  state.projects.forEach(p => {
+    const b = el('button', null, 'project-item' + (p.slug === state.selected ? ' selected' : '') + (p.status === 'archived' ? ' archived' : ''));
+    b.append(el('span', p.name), el('span', p.signup_count.toLocaleString())); b.title = p.name + ' (' + p.slug + ')'; b.onclick = guarded(() => selectProject(p.slug)); list.append(b);
+  });
+  const selected = state.projects.find(p => p.slug === state.selected);
+  $('#all-projects').classList.toggle('selected', !selected);
+  $('#selected-count').textContent = selected ? selected.signup_count.toLocaleString() : $('#total-count').textContent;
+  $('#selected-caption').textContent = selected ? selected.name : 'All projects';
+  $('#view-title').textContent = selected ? selected.name : 'All subscribers';
+  $('#view-label').textContent = selected ? selected.status.toUpperCase() + ' · ' + selected.slug : 'THE PEOPLE BEHIND THE NUMBERS';
+  $('#settings').hidden = $('#integration').hidden = !selected;
+}
+async function selectProject(value) { state.selected = value; resetPages(); renderProjects(); await loadSubscribers(); }
+function resetPages() { state.cursor = null; state.history = []; state.page = 1; }
+function query() { const p = new URLSearchParams(state.filters); if (state.selected) p.set('project', state.selected); if (state.cursor) p.set('cursor', state.cursor); return p; }
+async function loadSubscribers() {
+  const request = ++state.request; $('#page-label').textContent = 'Loading…';
+  $('#next').disabled = $('#previous').disabled = true;
+  const data = await api('/subscribers?' + query()); if (request !== state.request) return;
+  state.next = data.next_cursor; const body = $('#subscribers'); body.replaceChildren();
+  data.subscribers.forEach(s => {
+    const row = el('tr'); const person = el('td'); const name = el('button', s.name || s.email, 'subscriber-name');
+    name.onclick = () => { $('#subscriber-detail').textContent = JSON.stringify(s, null, 2); $('#subscriber-dialog').showModal(); };
+    person.append(name); if (s.name) person.append(el('span', s.email, 'subscriber-email')); row.append(person);
+    const project = el('td'); project.dataset.label = 'Project'; project.append(el('span', s.project, 'pill'));
+    const source = el('td', s.source || '—'); source.dataset.label = 'Source'; const joined = el('td', new Date(s.created_at).toLocaleString()); joined.dataset.label = 'Joined'; row.append(project, source, joined);
+    const actions = el('td'); const del = el('button', 'Delete', 'delete'); del.setAttribute('aria-label', 'Delete ' + s.email);
+    del.onclick = guarded(async () => { if (!confirm('Permanently delete this subscriber?')) return; del.disabled = true; await api('/subscribers/' + s.id, { method: 'DELETE' }); await refreshProjects(); await loadSubscribers(); });
+    actions.append(del); row.append(actions); body.append(row);
+  });
+  $('#empty').hidden = data.subscribers.length > 0;
+  $('#page-label').textContent = 'Page ' + state.page + ' · ' + data.subscribers.length + ' subscribers';
+  $('#previous').disabled = state.history.length === 0; $('#next').disabled = !state.next;
+}
+function openProject(edit) {
+  const form = $('#project-form'); form.reset(); $('#project-error').textContent = ''; const p = edit && state.projects.find(p => p.slug === state.selected);
+  form.dataset.edit = p ? p.slug : ''; $('#project-dialog-title').textContent = p ? 'Project settings' : 'New project'; $('#status-field').hidden = !p;
+  form.elements.slug.readOnly = !!p;
+  if (p) { for (const k of ['name', 'slug', 'description', 'status']) form.elements[k].value = p[k]; form.elements.origins.value = p.allowed_origins.join('\n'); form.elements.metadata.value = JSON.stringify(p.metadata, null, 2); }
+  else form.elements.metadata.value = '{}';
+  $('#project-dialog').showModal();
+}
+$('#project-form').onsubmit = async event => {
+  event.preventDefault(); const f = event.currentTarget; const button = $('button[type="submit"]', f); button.disabled = true;
+  try {
+    const payload = { name: f.elements.name.value, description: f.elements.description.value, allowed_origins: f.elements.origins.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean), metadata: JSON.parse(f.elements.metadata.value) };
+    if (f.dataset.edit) payload.status = f.elements.status.value; else payload.slug = f.elements.slug.value;
+    const p = await api('/projects' + (f.dataset.edit ? '/' + f.dataset.edit : ''), { method: f.dataset.edit ? 'PATCH' : 'POST', body: JSON.stringify(payload) });
+    $('#project-dialog').close(); state.selected = p.slug; resetPages(); await refreshProjects(); await loadSubscribers(); notice('Project saved. Check its Turnstile hostname coverage in Integration.');
+  } catch(e) { $('#project-error').textContent = e.message; } finally { button.disabled = false; }
+};
+function snippetFor(p) {
+  const endpoint = state.config.api_base + '/v1/waitlist/' + p.slug;
+  // The API URL and site key are JSON literals inside script, never HTML interpolation.
+  return `<form id="waitlist-form">
+  <label>Email <input type="email" name="email" required maxlength="254"></label>
+  <label>Name <input name="name" maxlength="120"></label>
+  <div id="waitlist-challenge"></div>
+  <button type="submit" disabled>Join the waitlist</button>
+  <p id="waitlist-status" role="status"></p>
+</form>
+<script>
+  const form = document.getElementById('waitlist-form');
+  const button = form.querySelector('button');
+  const status = document.getElementById('waitlist-status');
+  let token = '', widget;
+  window.waitlistReady = () => {
+    widget = turnstile.render('#waitlist-challenge', {
+      sitekey: ${JSON.stringify(state.config.turnstile_site_key)},
+      action: ${JSON.stringify('waitlist-' + p.slug)},
+      callback: value => { token = value; button.disabled = false; },
+      'expired-callback': () => { token = ''; button.disabled = true; },
+      'error-callback': () => { token = ''; button.disabled = true; }
+    });
+  };
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!token) return;
+    button.disabled = true;
+    const data = new FormData(form);
+    try {
+      const response = await fetch(${JSON.stringify(endpoint)}, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: data.get('email'), name: data.get('name') || undefined,
+          metadata: {}, source: location.pathname.slice(0, 200),
+          turnstile_token: token
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Please try again.');
+      status.textContent = result.message;
+      form.reset();
+    } catch (error) {
+      status.textContent = error.message || 'Please try again.';
+    } finally {
+      token = ''; turnstile.reset(widget);
+    }
+  });
+</script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=waitlistReady&render=explicit" async defer></script>`;
+}
+$('#integration').onclick = () => {
+  const p = state.projects.find(p => p.slug === state.selected); $('#endpoint').value = state.config.api_base + '/v1/waitlist/' + p.slug; $('#snippet').textContent = snippetFor(p);
+  const missing = p.allowed_origins.map(o => new URL(o).hostname).filter(h => !state.config.turnstile_hostnames.some(d => h === d || h.endsWith('.' + d)));
+  $('#hostname-note').textContent = !state.config.turnstile_site_key ? 'Turnstile is not configured. Complete deployment first.' : missing.length ? 'Add these hosts to the service-owned Turnstile widget before using this form: ' + missing.join(', ') + '. Rerun deployment with TURNSTILE_HOSTNAMES, then refresh this page.' : 'All configured origins are covered by the Turnstile widget. Action: waitlist-' + p.slug;
+  $('#integration-dialog').showModal();
+};
+async function copy(text, button) { await navigator.clipboard.writeText(text); const original = button.textContent; button.textContent = 'Copied ✓'; setTimeout(() => button.textContent = original, 1500); }
+$('#copy-endpoint').onclick = guarded(e => copy($('#endpoint').value, e.currentTarget));
+$('#copy-snippet').onclick = guarded(e => copy($('#snippet').textContent, e.currentTarget));
+$('#new-project').onclick = () => openProject(false); $('#settings').onclick = () => openProject(true);
+$('#all-projects').onclick = guarded(() => selectProject(null));
+$('#next').onclick = guarded(async () => { if (!state.next) return; state.history.push(state.cursor); state.cursor = state.next; state.page++; await loadSubscribers(); });
+$('#previous').onclick = guarded(async () => { if (!state.history.length) return; state.cursor = state.history.pop(); state.page--; await loadSubscribers(); });
+$('#filters').onsubmit = guarded(async e => { e.preventDefault(); state.filters = new URLSearchParams(); const f = new FormData(e.currentTarget); for (const [key, value] of f) if (value.trim()) state.filters.set(key, key === 'until' ? value + 'T23:59:59.999Z' : value); resetPages(); await loadSubscribers(); });
+$('#filters').onreset = guarded(async () => { state.filters = new URLSearchParams(); resetPages(); await loadSubscribers(); });
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+$('#export').onclick = () => { $('#export-status').textContent = ''; $('#export-dialog').showModal(); };
+document.querySelectorAll('[data-format]').forEach(b => b.onclick = async () => {
+  const buttons = document.querySelectorAll('[data-format]'); buttons.forEach(b => b.disabled = true);
+  const format = b.dataset.format; let cursor = null, pages = 0, total = 0, snapshot = null; const chunks = format === 'json' ? ['['] : [];
+  try {
+    do {
+      const p = query(); p.delete('cursor'); p.set('format', format); p.set('limit', '500'); if (cursor) p.set('cursor', cursor); if (snapshot) p.set('until', snapshot);
+      const response = await fetch('/admin/api/subscribers/export?' + p, { redirect: 'error' });
+      if (!response.ok) throw new Error('Export failed. Refresh your session and try again.');
+      snapshot = response.headers.get('X-Export-Until'); cursor = response.headers.get('X-Next-Cursor');
+      if (format === 'json') { const rows = await response.json(); if (rows.length) chunks.push((total ? ',' : '') + rows.map(r => JSON.stringify(r)).join(',')); total += rows.length; }
+      else { let text = await response.text(); if (pages) text = text.slice(text.indexOf('\r\n') + 2); chunks.push(text); }
+      pages++; $('#export-status').textContent = 'Downloaded ' + pages + ' page(s)' + (format === 'json' ? ' · ' + total + ' subscribers' : '') + '…';
+    } while (cursor);
+    if (format === 'json') chunks.push(']');
+    const blob = new Blob(chunks, { type: format === 'json' ? 'application/json' : 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const link = el('a'); link.href = url; link.download = 'waitlist-' + (state.selected || 'all') + '-' + new Date().toISOString().slice(0,10) + '.' + format; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    $('#export-status').textContent = 'Export ready. ' + pages + ' page(s) saved.';
+  } catch(e) { $('#export-status').textContent = e.message; } finally { buttons.forEach(b => b.disabled = false); }
+});
+guarded(async () => { state.config = await api('/config'); await refreshProjects(); await loadSubscribers(); })();

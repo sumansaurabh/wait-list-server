@@ -1,0 +1,8 @@
+# Used for production-auth testing with npm run dev:production.
+# npm run dev uses a separate loopback-only development entry and local database.
+ACCESS_TEAM_DOMAIN=https://your-team.cloudflareaccess.com
+ACCESS_AUD=
+ADMIN_EMAILS=you@example.com
+# Do not use testing Turnstile keys in production. Tests mock the verification network.
+TURNSTILE_SECRET_KEY=
+IP_HASH_SECRET=replace-with-at-least-32-random-characters
