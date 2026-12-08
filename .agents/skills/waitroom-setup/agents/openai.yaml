@@ -1,0 +1,4 @@
+interface:
+  display_name: "Set up Waitroom"
+  short_description: "Configure and deploy Waitroom through your agent"
+  default_prompt: "Use $waitroom-setup to set up and deploy Waitroom to my Cloudflare account."

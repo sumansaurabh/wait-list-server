@@ -66,7 +66,7 @@ test('non-interactive setup reports missing inputs without creating files or sta
   const output = [];
   const code = await setup(['--deploy'], { ...defaults(directory), log: s => output.push(s), execute: () => assert.fail('Incomplete setup must not install or deploy') });
   assert.equal(code, 2); assert(!existsSync(resolve(directory, '.env')));
-  assert(output.join('').includes('CLOUDFLARE_API_TOKEN')); assert(output.join('').includes('--configure'));
+  assert(output.join('').includes('CLOUDFLARE_API_TOKEN')); assert(output.join('').includes('setup-ui.mjs'));
 }));
 
 test('configure saves exported secrets privately and preserves unrelated values and comments', () => fixture(async directory => {

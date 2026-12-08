@@ -116,7 +116,7 @@ function formatReport(report) {
     `Node 22.12+: ${report.node.supported ? 'ready' : 'required'}. npm: ${report.npm.available ? 'ready' : 'required'}.`,
     missing.length ? `Missing: ${missing.join(', ')}.` : 'Required fields are present.',
     ...invalid.map(i => `${i.key}: ${i.message}`),
-    'Enter missing values with node scripts/setup.mjs --configure in your terminal, or edit the ignored .env file. Token/account instructions: cloud.md.',
+    'Use the waitroom-setup skill to open the local credential form. Agents can start it with node scripts/setup-ui.mjs. Token/account instructions: cloud.md.',
     'Then run node scripts/setup.mjs --deploy.'
   ].join('\n');
 }

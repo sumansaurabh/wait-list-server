@@ -4,24 +4,15 @@ This repository is a deployable waitlist service, not an example to rewrite. Whe
 
 ## Setup and deployment
 
-1. Check Node.js 22.12+ and npm. Use the machine's existing version manager if needed; stop only if installation needs user action. Do not add Docker or a separate database.
-2. Run `node scripts/setup.mjs --check --json`. It needs no npm dependencies, changes nothing, and reports configuration keys without their values. Exit 2 means inputs are missing or invalid; it is not an installation failure.
-3. Ask only for the missing inputs, in one short message where possible:
-   - `CLOUDFLARE_ACCOUNT_ID`: the target account's 32-character ID.
-   - `CLOUDFLARE_API_TOKEN`: an account-scoped token with the permissions in [cloud.md](cloud.md).
-   - `ADMIN_EMAILS`: exact emails allowed into admin.
-   - `TURNSTILE_HOSTNAMES`: frontend DNS names that will host signup forms.
-   Use `WORKER_NAME=central-waitlist` unless the user wants another name. Resolve it before the first deployment. Do not ask for existing values again.
-4. Store supplied configuration in the ignored `.env` file, mode 600. `node scripts/setup.mjs --configure` collects missing values in a terminal, hides token input, and preserves existing configuration. With complete exported variables, it saves them without prompting.
-5. Run `node scripts/setup.mjs --deploy`. It saves configuration, installs the lockfile dependencies with `npm ci`, and invokes the deployment script. The script runs checks, creates/reuses resources, migrates D1, deploys the production Worker, and verifies the endpoints. Do not run these steps separately unless diagnosing a failure.
-6. If Cloudflare blocks a step, use [cloud.md](cloud.md) to request the exact missing permission or manual action, then resume from the same checkout. Do not replace the deployment with a list of instructions when you can execute it.
-7. Report the actual API and admin URLs, resource IDs, verification results, and any remaining action. Explain how to sign in, create a project, and copy its Integration form. A successful real signup and email-code sign-in need a human browser; do not claim those passed from the automated smoke tests alone.
+Use the repo-local [waitroom-setup skill](.agents/skills/waitroom-setup/SKILL.md) for installation and deployment requests. Claude Code discovers its adapter under `.claude/skills/waitroom-setup`; Codex discovers `.agents/skills/waitroom-setup`. Execute the commands yourself and guide account navigation. Do not respond to missing configuration with a terminal checklist for the user.
+
+Run the redacted setup doctor first. Collect only missing inputs; open the loopback setup form with `node scripts/setup-ui.mjs` (or `--open` for the system browser) for private credential entry. The form saves `.env` directly. Then run `node scripts/setup.mjs --deploy` and report the actual endpoints and verification results. Read `cloud.md` when a Cloudflare detail or permission is missing.
 
 ## Credentials and authorization
 
 A setup/deploy request authorizes dependency installation, private local storage of supplied credentials, and provisioning this service within the selected Cloudflare account. Keep actions within that scope. Respect the agent client's own approval requirements.
 
-- Prefer the client's secret-input feature. If it has none, ask the user to run `node scripts/setup.mjs --configure` in their own terminal or fill `.env` locally. Never ask for a token in ordinary chat.
+- Prefer the client's secret-input feature. Otherwise launch the local setup form for the user; do not ask them to run commands. Never ask for a token in ordinary chat or inspect the form's private inputs.
 - Do not print `.env`, `.dev.vars`, tokens, Authorization headers, subscriber data, or full API error bodies. Use `--check --json` for diagnostics. Do not put tokens in command arguments, prompts sent to another model, issue/PR text, or screenshots.
 - Existing exported variables override `.env`, including empty values. If diagnostics disagree with an edited file, check for stale exports without printing them.
 - Save only the deployment fields; never dump the user's whole environment. The configuration helper preserves unrelated `.env` settings and rejects symlinks and tracked credential files.
@@ -42,7 +33,7 @@ Use `node scripts/setup.mjs --deploy` again for updates or failed-run recovery. 
 | Dashboard | `src/ui/` |
 | Loopback-only development entry | `src/dev.ts`, `wrangler.dev.json` |
 | Database schema | `migrations/` |
-| Setup and safe configuration storage | `scripts/setup.mjs`, `scripts/configuration.mjs` |
+| Setup and safe configuration storage | `scripts/setup.mjs`, `scripts/setup-ui.mjs`, `scripts/configuration.mjs` |
 | Cloud resource ownership/provisioning | `scripts/provision.mjs`, `scripts/deploy.mjs` |
 | API reference source | `scripts/openapi.mjs` → `openapi.json` |
 

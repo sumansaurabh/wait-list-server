@@ -11,7 +11,7 @@ Use this only for missing account details or a Cloudflare error. The bootstrap h
 | `ADMIN_EMAILS` | Ask which exact emails may manage subscribers. Comma-separated, maximum 10. This becomes both the Access policy and the Worker's allowlist. |
 | `TURNSTILE_HOSTNAMES` | Ask where the product signup forms will run. DNS names only, e.g. `app.example.com,example.net`. No protocol, port, path, or wildcard. Maximum 10 on the shared free widget. |
 
-Save inputs through `node scripts/setup.mjs --configure` or the client's secure secret flow. Configuration stays in `.env`. Never send the token to a model in order to validate it; use the deployment's Cloudflare API calls.
+The agent opens the local setup form or uses the client's secure secret flow to save inputs. Configuration stays in `.env`. Never send the token to a model in order to validate it; use the deployment's Cloudflare API calls.
 
 ## Token permissions
 
