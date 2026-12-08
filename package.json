@@ -1,6 +1,6 @@
 {
   "name": "central-waitlist",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,7 +13,7 @@
     "dev": "npm run db:local && wrangler dev --config wrangler.dev.json --local --ip 127.0.0.1",
     "dev:production": "wrangler dev --local --ip 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && node --test tests/scripts.test.mjs tests/backup-roundtrip.test.mjs tests/setup.test.mjs tests/setup-ui.test.mjs",
+    "test": "vitest run && node --test tests/scripts.test.mjs tests/backup-roundtrip.test.mjs tests/setup.test.mjs tests/setup-ui.test.mjs tests/connector-scripts.test.mjs",
     "check": "npm run typecheck && npm test && npm run build",
     "build": "wrangler deploy --dry-run --outdir dist",
     "deploy": "node scripts/deploy.mjs",
@@ -21,7 +21,8 @@
     "backup": "node scripts/database.mjs backup",
     "restore": "node scripts/database.mjs restore",
     "db:local": "wrangler d1 migrations apply DB --local --config wrangler.dev.json",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "connector": "node scripts/connector.mjs"
   },
   "dependencies": {
     "hono": "5.0.0",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.10.4",
     "@cloudflare/workers-types": "5.20261207.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@playwright/test": "^1.65.2",
     "@types/node": "^22.19.0",
     "typescript": "5.9.3",

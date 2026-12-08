@@ -44,6 +44,28 @@ const paths = {
   '/admin/api/subscribers/export': { get: op('Download one export page (default 500); follow X-Next-Cursor with X-Export-Until', { type: 'array', items: ref('Subscriber') }, { parameters: [...filters.map(p => p.name === 'limit' ? param('limit', { ...p.schema, default: 500 }) : p), param('format', { enum: ['csv', 'json'], default: 'csv' })] }) },
   '/admin/api/subscribers/{id}': { delete: op('Permanently delete a subscriber', null, { parameters: [param('id', { type: 'string', format: 'uuid' }, 'path', true)], code: '204' }) }
 };
+const tokenProperties = { id: { type: 'string', format: 'uuid' }, name: { type: 'string', maxLength: 100 }, project: { type: ['string', 'null'] }, expires_at: { type: 'integer', description: 'Expiry as Unix seconds' }, created_at: { type: 'string', format: 'date-time' } };
+const connectorFilters = [param('project', slug), param('since', { type: 'string', format: 'date-time', description: 'Inclusive UTC lower bound; deduplicate IDs when polling' }), param('until', { type: 'string', format: 'date-time', description: 'Preserve response until on following pages' }), param('cursor'), param('limit', { type: 'integer', minimum: 1, maximum: 100, default: 50 })];
+const recentPage = { type: 'object', required: ['subscribers', 'next_cursor', 'until'], properties: { subscribers: { type: 'array', items: ref('Subscriber') }, next_cursor: { type: ['string', 'null'] }, until: { type: 'string', format: 'date-time' } } };
+paths['/admin/api/connector-tokens'] = {
+  get: op('List up to 100 connector token records; never returns tokens or hashes', { type: 'object', properties: { tokens: { type: 'array', items: { type: 'object', properties: tokenProperties } }, truncated: { type: 'boolean' } } }),
+  post: op('Issue a read-only connector token; returned once, optionally project-scoped', { type: 'object', properties: { ...tokenProperties, token: { type: 'string', description: 'Secret bearer token. Store privately; never put in frontend code.' } } }, { code: '201', errors: [404, 413, 415], body: { type: 'object', additionalProperties: false, required: ['name'], properties: { name: tokenProperties.name, project: slug, expires_in_days: { type: 'integer', minimum: 1, maximum: 365, default: 90 } } } })
+};
+paths['/admin/api/connector-tokens/{id}'] = { delete: op('Revoke a connector token immediately', null, { parameters: [param('id', { type: 'string', format: 'uuid' }, 'path', true)], code: '204' }) };
+paths['/v1/connector/subscribers'] = { get: op('Read newest signups within the token scope; newest first, max 100 per page', recentPage, { admin: false, parameters: connectorFilters, errors: [401, 429] }) };
+paths['/v1/connector/projects'] = { get: op('Read accessible project names, status and counts', { type: 'object', properties: { projects: { type: 'array', items: { type: 'object', properties: Object.fromEntries(['slug', 'name', 'status', 'signup_count', 'created_at'].map(k => [k, project.properties[k]])) } }, next: { type: ['string', 'null'] } } }, { admin: false, parameters: [param('after', slug), connectorFilters.at(-1)], errors: [401, 429] }) };
+paths['/v1/connector/stats'] = { get: op('Read subscriber and project totals within the token scope', { type: 'object', properties: Object.fromEntries(['subscribers', 'projects', 'active_projects'].map(k => [k, { type: 'integer' }])) }, { admin: false, parameters: [param('project', slug)], errors: [401, 429] }) };
+paths['/mcp'] = { post: op('Read-only MCP over stateless Streamable HTTP (JSON responses)', { type: 'object', properties: { jsonrpc: { const: '2.0' }, id: { type: ['string', 'number', 'null'] }, result: { type: 'object' }, error: { type: 'object' } } }, { admin: false, parameters: [param('MCP-Protocol-Version', { enum: ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'] }, 'header'), param('Mcp-Method', str, 'header'), param('Mcp-Name', str, 'header'), param('Accept', { const: 'application/json, text/event-stream' }, 'header', true)], body: { type: 'object', required: ['jsonrpc', 'method'], properties: { jsonrpc: { const: '2.0' }, id: { type: ['string', 'number'] }, method: str, params: { type: 'object', additionalProperties: true } } }, errors: [401, 404, 406, 413, 415, 429] }) };
+paths['/mcp'].post.responses['202'] = { description: 'Notification accepted; empty body' };
+for (const status of [400, 404, 413, 415]) paths['/mcp'].post.responses[status] = { ...paths['/mcp'].post.responses['200'], description: 'JSON-RPC protocol error' };
+paths['/mcp'].post.description = 'Tools: list_recent_signups, list_projects, get_signup_stats. No sessions or GET/SSE stream. Modern requests require matching MCP-Protocol-Version, Mcp-Method, Mcp-Name (tools/call), and per-request _meta. Legacy clients use initialize and notifications/initialized. See MCP.md for schemas and client configuration.';
+for (const [path, methods] of Object.entries(paths)) {
+  if (path !== '/mcp' && !path.startsWith('/v1/connector/')) continue;
+  for (const operation of Object.values(methods)) {
+    operation.tags = ['Connector']; operation.security = [{ ConnectorBearer: [] }];
+    operation.description = (operation.description || '') + ' Requires an unexpired, unrevoked read-only connector token. Project scope is enforced server-side. No cross-origin browser access. Limit: 60 requests/token/minute. Responses use Cache-Control: no-store.';
+  }
+}
 for (const [path, methods] of Object.entries(paths)) {
   if (!path.startsWith('/admin')) continue;
   for (const [method, operation] of Object.entries(methods)) {
@@ -56,10 +78,10 @@ const exp = paths['/admin/api/subscribers/export'].get.responses['200'];
 exp.headers = Object.fromEntries(['X-Next-Cursor', 'X-Export-Until'].map(k => [k, { schema: str, description: k === 'X-Next-Cursor' ? 'Next cursor; absent when complete' : 'Snapshot upper bound; preserve as until on following pages' }]));
 exp.content['text/csv'] = { schema: str };
 const spec = {
-  openapi: '3.1.0', info: { title: 'Central Waitlist API', version: '1.0.0', description: 'JSON payload limit 16 KiB. Public signup requires an exact allowed Origin and Turnstile action waitlist-{project}. Emails are trimmed and lowercased; provider aliases are preserved. Fixed-window limits: 30/IP/10min, 10/IP+project/10min, 1000/project/min.' },
+  openapi: '3.1.0', info: { title: 'Central Waitlist API', version: '1.1.0', description: 'JSON payload limit 16 KiB. Public signup requires an exact allowed Origin and Turnstile action waitlist-{project}. Emails are trimmed and lowercased; provider aliases are preserved. Fixed-window limits: 30/IP/10min, 10/IP+project/10min, 1000/project/min. Read-only MCP and connector REST access require a separate expiring bearer token.' },
   servers: [{ url: '/' }], paths,
   components: {
-    securitySchemes: { CloudflareAccess: { type: 'apiKey', in: 'header', name: 'Cf-Access-Jwt-Assertion', description: 'Forwarded by Access after login. RS256 signature, issuer, audience, expiry, iat, sub and email are validated. Mutations require same-origin Origin and X-Admin-Request: 1.' } },
+    securitySchemes: { ConnectorBearer: { type: 'http', scheme: 'bearer', description: 'Read-only wrm_ token issued by an admin or the installation operator. Stored hashed in D1, expires by default after 90 days, optionally scoped to one project. Never expose it to frontends.' }, CloudflareAccess: { type: 'apiKey', in: 'header', name: 'Cf-Access-Jwt-Assertion', description: 'Forwarded by Access after login. RS256 signature, issuer, audience, expiry, iat, sub and email are validated. Mutations require same-origin Origin and X-Admin-Request: 1.' } },
     schemas: {
       Error: { type: 'object', required: ['error'], properties: { error: str } }, Project: project, Subscriber: subscriber,
       CreateProject: { type: 'object', additionalProperties: false, required: ['slug', 'name', 'allowed_origins'], properties: projectFields },

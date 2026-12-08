@@ -24,6 +24,8 @@ For API clients, call `/admin/api/subscribers/export` with `format=csv` or `form
 
 Exports use a timestamp upper bound, not a transactional snapshot. Concurrent deletions can affect the output. The dashboard assembles the file in browser memory; use page-by-page API downloads or a SQL backup for large datasets.
 
+For agent queries of recent signups, use the read-only [MCP and connector APIs](MCP.md). Connector token metadata is included in database backups; restored tokens retain their original expiry and digest. Revoke affected tokens after a restore if their previous revocation is absent from the recovered snapshot.
+
 ## Back up the database
 
 ```sh

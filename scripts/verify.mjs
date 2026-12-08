@@ -38,6 +38,10 @@ export async function verify(state, { fetcher = fetch, client, log = console.log
     }
     const missing = await get('/v1/waitlist/missing-' + randomUUID().slice(0, 8), { method: 'POST', headers: { Origin: 'https://not-allowed.invalid', 'Content-Type': 'application/json' }, body: '{}' });
     assert(missing.status === 404 && !missing.headers.has('Access-Control-Allow-Origin'), 'missing project must not expose data');
+    for (const path of ['/mcp', '/v1/connector/subscribers', '/v1/connector/projects', '/v1/connector/stats']) {
+      const response = await get(path);
+      assert(response.status === 401 && response.headers.get('WWW-Authenticate')?.includes('Bearer') && !response.headers.has('Access-Control-Allow-Origin'), 'connector token required for ' + path);
+    }
     log('Verified public health, OpenAPI, and Access protection on ' + base);
   }
   client ||= new Cloudflare(credentials());

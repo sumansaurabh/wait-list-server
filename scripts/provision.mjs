@@ -138,7 +138,7 @@ function accessApplicationBody(state, hosts) {
   // Worker destinations also cover workers.dev without relying on hostname routing.
   // Cloudflare rejects combining a legacy domain with a Worker destination.
   const target = state.worker_id
-    ? { destinations: [{ type: 'worker', worker_id: state.worker_id, overrides: ['/health', '/openapi.json', '/v1/waitlist/*'].map(path_pattern => ({ behavior: 'public', path_pattern })) }] }
+    ? { destinations: [{ type: 'worker', worker_id: state.worker_id, overrides: ['/health', '/openapi.json', '/v1/waitlist/*', '/mcp', '/v1/connector/subscribers', '/v1/connector/projects', '/v1/connector/stats'].map(path_pattern => ({ behavior: 'public', path_pattern })) }] }
     : { domain: hosts[0] + '/admin', destinations: hosts.map(h => ({ type: 'public', uri: h + '/admin' })) };
   return { name: state.access_name, type: 'self_hosted', ...target, session_duration: '8h', auto_redirect_to_identity: true, allowed_idps: [state.access_idp_id], app_launcher_visible: false, policies: [{ id: state.access_policy_id, precedence: 1 }], http_only_cookie_attribute: true, same_site_cookie_attribute: 'lax' };
 }

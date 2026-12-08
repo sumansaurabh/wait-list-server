@@ -42,12 +42,12 @@ async function main() {
     wrangler(['secret', 'bulk', secretsPath, ...common]);
     await unlink(secretsPath);
     if (process.env.ACCESS_MANUAL !== '1') {
-      console.log('Attaching Access to this Worker; only health, OpenAPI, and signup paths stay public.');
+      console.log('Attaching Access to this Worker; signup stays public and connector routes enforce their own read-only tokens.');
       await finalizeWorkerAccess({ client, state, save: s => saveJSON(statePath, s) });
     }
     state.deployed_at = new Date().toISOString(); await saveJSON(statePath, state);
     await verify(state);
-    console.log(JSON.stringify({ api_url: state.api_base + '/v1/waitlist/:project', admin_url: state.api_base + '/admin/', worker_name: state.worker_name, d1_database_id: state.database_id, turnstile_site_key: state.turnstile_site_key, access_application_id: state.access_application_id, access_policy_id: state.access_policy_id, estimated_monthly_cost: '$0 within Cloudflare Free limits' }, null, 2));
+    console.log(JSON.stringify({ api_url: state.api_base + '/v1/waitlist/:project', admin_url: state.api_base + '/admin/', mcp_url: state.api_base + '/mcp', connector_api_url: state.api_base + '/v1/connector/subscribers', worker_name: state.worker_name, d1_database_id: state.database_id, turnstile_site_key: state.turnstile_site_key, access_application_id: state.access_application_id, access_policy_id: state.access_policy_id, estimated_monthly_cost: '$0 within Cloudflare Free limits' }, null, 2));
   } finally {
     await unlink(secretsPath).catch(() => {});
     await release();

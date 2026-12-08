@@ -30,6 +30,7 @@ Use `node scripts/setup.mjs --deploy` again for updates or failed-run recovery. 
 | Area | Location |
 | --- | --- |
 | Production API, admin routes, security | `src/index.ts`, `src/security.ts`, `src/validation.ts` |
+| Read-only MCP/REST connectors, token management | `src/connector.ts`, `scripts/connector.mjs`, `scripts/mcp-stdio.mjs`, `MCP.md` |
 | Dashboard | `src/ui/` |
 | Loopback-only development entry | `src/dev.ts`, `wrangler.dev.json` |
 | Database schema | `migrations/` |
@@ -42,3 +43,5 @@ Use `npm run dev` for local work. Local data is separate from production and the
 Run `npm run check` after code changes. For dashboard changes, also run `npm run test:browser` with Playwright Chromium installed. Keep runtime dependencies small, bind SQL values, preserve duplicate-response privacy, and add migrations rather than editing an applied migration. The setup must work from a fresh clone without globally installed Wrangler.
 
 For operating commands and restore cutover, read [OPERATIONS.md](OPERATIONS.md). Do not restore or delete production data as part of routine setup.
+
+For a request to connect an MCP client or read recent signups through an agent, follow [MCP.md](MCP.md). Run connector setup yourself, prefer project scope, and configure the requested client using generated config files. Do not print or read `.deploy/connectors/*.json` credential contents into a model; only the `*.claude.json` and `*.codex.toml` client configs are safe to inspect. Never broaden scope, replace another client's configuration, or fetch subscriber PII unless requested. A code-only connector change does not authorize deployment or client installation.

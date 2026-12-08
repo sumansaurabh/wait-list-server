@@ -23,6 +23,7 @@ The agent handles commands, dependencies, Cloudflare navigation, and deployment.
 - Email deduplication per project, subscriber search, deletion, and CSV/JSON exports.
 - Project archiving and copyable frontend signup forms.
 - Server-side CAPTCHA checks, IP/project rate limits, and Access JWT validation.
+- Read-only MCP tools and connector APIs for recent signups, projects, and totals.
 
 ```mermaid
 flowchart LR
@@ -55,6 +56,10 @@ Open **Integration** to copy the project's endpoint and signup form. The panel a
 ![Frontend integration panel with the project endpoint, Turnstile hostname coverage, and copyable signup snippet](docs/images/frontend-integration.jpg)
 
 *Settings and integration screenshots use example domains and data.*
+
+## Ask your agent about signups
+
+“Connect Codex to Waitroom for the `orbit` project and show the latest 10 signups.” The agent creates an expiring, read-only token and configures the MCP client. Tokens can be limited to one project and revoked immediately. [MCP and connector setup](MCP.md).
 
 ## Local development
 

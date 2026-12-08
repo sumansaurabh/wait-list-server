@@ -61,7 +61,7 @@ ACCESS_AUD=your-application-aud
 # ACCESS_APPLICATION_ID=your-application-id
 ```
 
-Create a self-hosted application targeting this Worker, allow only the admin emails, and configure a login provider. Add public path overrides for `/health`, `/openapi.json`, and `/v1/waitlist/*`; keep every admin path protected. The automatic deployer configures this after publishing the Worker. For custom domains, a hostname application protecting `/admin` is also supported. Keep manual variables on every deploy and synchronize the Access policy with `ADMIN_EMAILS` yourself. In manual mode the two Access write permissions above are unnecessary; the other four are still required. [Worker Access and path overrides](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
+Create a self-hosted application targeting this Worker, allow only the admin emails, and configure a login provider. Add public path overrides for `/health`, `/openapi.json`, `/v1/waitlist/*`, `/mcp`, `/v1/connector/subscribers`, `/v1/connector/projects`, and `/v1/connector/stats`; keep every admin path protected. MCP/connector paths enforce their own expiring bearer tokens in the Worker. The automatic deployer configures this after publishing the Worker. For custom domains, a hostname application protecting `/admin` is also supported. Keep manual variables on every deploy and synchronize the Access policy with `ADMIN_EMAILS` yourself. In manual mode the two Access write permissions above are unnecessary; the other four are still required. [Worker Access and path overrides](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
 
 ## Completion and cost
 

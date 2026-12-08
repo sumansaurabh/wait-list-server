@@ -74,7 +74,7 @@ test('Access attaches only to the owned Worker, keeps public paths, and survives
   await finalizeWorkerAccess(args);
   const destination = client.apps[0].destinations[0];
   assert.equal(destination.type, 'worker'); assert.equal(destination.worker_id, 'b'.repeat(32));
-  assert.deepEqual(destination.overrides, ['/health', '/openapi.json', '/v1/waitlist/*'].map(path_pattern => ({ behavior: 'public', path_pattern })));
+  assert.deepEqual(destination.overrides, ['/health', '/openapi.json', '/v1/waitlist/*', '/mcp', '/v1/connector/subscribers', '/v1/connector/projects', '/v1/connector/stats'].map(path_pattern => ({ behavior: 'public', path_pattern })));
   assert(!Object.hasOwn(client.writes.at(-1).body, 'domain'));
   await provision(args);
   assert.deepEqual(client.apps[0].destinations, [destination]);

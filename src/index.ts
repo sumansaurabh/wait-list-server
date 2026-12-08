@@ -4,6 +4,8 @@ import type { Env, ProjectRow, SubscriberRow } from './types';
 import { fail, object, projectInput, signupInput, slug } from './validation';
 import { consumeLimit, csvCell, digest, ipKey, validateAdmin, verifyTurnstile } from './security';
 import { encodeCursor, subscriberQuery } from './query';
+import { readJSON } from './http';
+import { connectorRoutes, connectorAdmin } from './connector';
 import dashboard from './ui/index.html';
 import styles from './ui/styles.css';
 import dashboardJS from './ui/dashboard.txt';
@@ -14,28 +16,6 @@ export function createApp(authenticateAdmin: typeof validateAdmin = validateAdmi
   const success = { success: true, message: 'You’re on the list. Thank you for your interest!' };
   const projectJSON = (p: ProjectRow) => ({ ...p, allowed_origins: JSON.parse(p.allowed_origins), metadata: JSON.parse(p.metadata) });
   const subscriberJSON = (s: SubscriberRow) => ({ ...s, metadata: JSON.parse(s.metadata) });
-
-  async function readJSON(request: Request): Promise<unknown> {
-    if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new HTTPException(415, { message: 'Use application/json' });
-    const max = 16_384;
-    if (Number(request.headers.get('Content-Length')) > max) throw new HTTPException(413, { message: 'Payload exceeds 16 KiB' });
-    const reader = request.body?.getReader();
-    if (!reader) return fail('JSON body required');
-    const chunks: Uint8Array[] = [];
-    let length = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > max) { await reader.cancel(); throw new HTTPException(413, { message: 'Payload exceeds 16 KiB' }); }
-      chunks.push(value);
-    }
-    const bytes = new Uint8Array(length);
-    let offset = 0;
-    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-    try { return JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes)); }
-    catch { return fail('Invalid JSON'); }
-  }
 
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
@@ -58,6 +38,9 @@ export function createApp(authenticateAdmin: typeof validateAdmin = validateAdmi
     }
     await next();
   });
+
+  app.route('/admin/api/connector-tokens', connectorAdmin);
+  app.route('/', connectorRoutes);
 
   app.get('/', c => c.redirect('/admin/'));
   app.get('/health', c => c.json({ status: 'ok', service: 'central-waitlist' }));
