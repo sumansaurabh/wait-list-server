@@ -155,7 +155,7 @@ test('secret serialization treats shell syntax as data and round-trips quotes', 
 
 test('the actual CLI configures and diagnoses a fresh checkout without node_modules', () => fixture(async directory => {
   await mkdir(resolve(directory, 'scripts'));
-  for (const file of ['setup.mjs', 'configuration.mjs', 'lib.mjs']) await copyFile(new URL('../scripts/' + file, import.meta.url), resolve(directory, 'scripts', file));
+  for (const file of ['setup.mjs', 'configuration.mjs', 'notification-config.mjs', 'lib.mjs']) await copyFile(new URL('../scripts/' + file, import.meta.url), resolve(directory, 'scripts', file));
   const env = { ...process.env };
   for (const key of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'ADMIN_EMAILS', 'TURNSTILE_HOSTNAMES', 'ACCESS_MANUAL', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'CUSTOM_DOMAIN', 'CUSTOM_DOMAIN_ZONE_ID']) delete env[key];
   const options = { cwd: directory, env, encoding: 'utf8', timeout: 20000 };

@@ -5,6 +5,7 @@ import { Cloudflare, credentials, lockDeployment, readJSON, root, run, saveJSON,
 import { provision, finalizeWorkerAccess } from './provision.mjs';
 import { verify } from './verify.mjs';
 import { loadConfiguration } from './configuration.mjs';
+import { notificationConfig } from './notification-config.mjs';
 
 process.umask(0o077);
 async function main() {
@@ -24,6 +25,8 @@ async function main() {
       vars: { ...base.vars, WAITLIST_INSTALLATION_ID: state.installation_id, TURNSTILE_SITE_KEY: state.turnstile_site_key, TURNSTILE_HOSTNAMES: state.turnstile_hostnames.join(','), ACCESS_TEAM_DOMAIN: state.access_team_domain, ACCESS_AUD: state.access_aud, ADMIN_EMAILS: state.admin_emails }
     };
     delete config.$schema;
+    const notifications = notificationConfig(process.env, state.api_base);
+    if (notifications) { config.send_email = notifications.send_email; Object.assign(config.vars, notifications.vars); }
     if (state.custom_domain) config.routes = [{ pattern: state.custom_domain, custom_domain: true, zone_id: state.custom_domain_zone_id }];
     const configPath = resolve(root, '.deploy/wrangler.json');
     await saveJSON(configPath, config);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { assertFreeSubscriptions, Cloudflare, credentials, hostnames } from '../scripts/lib.mjs';
 import { provision, finalizeWorkerAccess } from '../scripts/provision.mjs';
 import { waitForReady } from '../scripts/verify.mjs';
+import { notificationConfig } from '../scripts/notification-config.mjs';
 
 class Account {
   account = 'a'.repeat(32);
@@ -39,6 +40,13 @@ class Account {
   }
 }
 const environment = { ADMIN_EMAILS: 'owner@example.com', TURNSTILE_HOSTNAMES: 'example.com' };
+test('email bindings are optional, validate configuration and restrict the recipient', () => {
+  assert.equal(notificationConfig({}, 'https://service.example.com'), null);
+  const configured = notificationConfig({ NOTIFY_EMAIL_TO: 'Owner@Example.com', NOTIFY_EMAIL_FROM: 'waitlist@notify.example.com' }, 'https://service.example.com');
+  assert.deepEqual(configured.send_email, [{ name: 'SIGNUP_EMAIL', destination_address: 'owner@example.com' }]);
+  assert.equal(configured.vars.NOTIFY_ADMIN_URL, 'https://service.example.com/admin/');
+  for (const values of [{ NOTIFY_EMAIL_TO: 'owner@example.com' }, { NOTIFY_EMAIL_FROM: 'waitlist@example.com' }, { NOTIFY_EMAIL_TO: 'owner@example.com\r\nBcc:evil@example.com', NOTIFY_EMAIL_FROM: 'waitlist@example.com' }]) assert.throws(() => notificationConfig(values, 'https://service.example.com'));
+});
 const setup = () => {
   const client = new Account(), state = {}, snapshots = [], logs = [];
   const args = { client, state, env: { ...environment }, save: async s => snapshots.push(structuredClone(s)), log: line => logs.push(line) };

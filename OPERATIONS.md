@@ -26,6 +26,23 @@ Exports use a timestamp upper bound, not a transactional snapshot. Concurrent de
 
 For agent queries of recent signups, use the read-only [MCP and connector APIs](MCP.md). Connector token metadata is included in database backups; restored tokens retain their original expiry and digest. Revoke affected tokens after a restore if their previous revocation is absent from the recovered snapshot.
 
+## Signup email alerts
+
+Ask your agent to enable email alerts for your chosen recipient. Cloudflare Email Sending can send free to a verified destination address. It also requires an onboarded sender domain; use a dedicated sending subdomain to keep its DNS separate from existing mail. The agent navigates onboarding and requests any necessary final DNS authorization. The recipient clicks Cloudflare's verification link. No paid plan is required for verified recipients. [Cloudflare email pricing](https://developers.cloudflare.com/email-service/platform/pricing/).
+
+Once those are ready, the agent saves these optional values privately in `.env` and deploys:
+
+```dotenv
+NOTIFY_EMAIL_TO=owner@example.com
+NOTIFY_EMAIL_FROM=waitlist@notify.example.com
+```
+
+The deployer creates a `SIGNUP_EMAIL` binding restricted to that exact recipient. It does not onboard domains, replace DNS records, or verify mailboxes automatically. Leave both values unset to disable alerts. In the dashboard, use **Email alerts → Send test email** to check provider acceptance; confirm inbox delivery yourself.
+
+New subscribers and their notification jobs are committed together. Duplicate registrations do not enqueue another notification. Delivery runs in the background after signup, and the existing ten-minute cron retries pending jobs with backoff. Sending failures do not change the successful signup response. After eight failed attempts, a job is marked failed; the dashboard shows pending/failed counts. Ask your agent to investigate verification/domain status and retry failed jobs after fixing the cause.
+
+Notifications contain project, email, optional name, signup source, and creation time. Subscriber metadata is not included. A deleted subscriber's queued job is removed too. Completed delivery records expire after seven days; failed jobs remain for investigation. Disabling alerts pauses pending jobs. Delivery is at least once: a crash after the provider accepts an email but before D1 records success can cause a retry duplicate. Restoring an older backup can also replay pending deliveries, so review the notification queue before recovery cutover.
+
 ## Back up the database
 
 ```sh

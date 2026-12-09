@@ -47,6 +47,8 @@ After deployment, the user signs in at `/admin/`, creates a project, and copies 
 
 ## Optional settings
 
+For signup email alerts, follow [Operations](OPERATIONS.md#signup-email-alerts). Add and verify the requested destination under **Email Service → Email Routing → Destination addresses**, then onboard a dedicated sender under **Email Sending**. Keep the Free plan. Set `NOTIFY_EMAIL_TO` and `NOTIFY_EMAIL_FROM` together in private `.env` before deployment. The Worker binding restricts delivery to that one verified address; no new API token is needed by the Worker. Existing setup-token permissions cover Worker binding deployment, while onboarding/DNS changes may need the dashboard or additional scoped Email Service/DNS permissions. Do not replace unrelated mail records or choose a paid plan.
+
 Set `WORKER_NAME` before the first run to override `central-waitlist`. Do not change it or the account for an existing installation.
 
 For a custom domain, set `CUSTOM_DOMAIN` to an unused hostname and `CUSTOM_DOMAIN_ZONE_ID` to its existing zone. Add **Zone → Workers Routes → Edit**, **Zone → Zone → Read**, and **Zone → DNS → Read** to the token. The script checks existing ownership and protects `/admin` on both the custom and workers.dev hosts. Retry verification after DNS/certificate propagation.

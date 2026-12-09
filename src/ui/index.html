@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="/admin/styles.css"><script src="/admin/dashboard.js" defer></script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="/admin/"><span class="brand-icon">w.</span> waitroom<span class="tag">ADMIN</span></a><a class="quiet" href="/cdn-cgi/access/logout">Sign out ↗</a></header>
+  <header class="topbar"><a class="brand" href="/admin/"><span class="brand-icon">w.</span> waitroom<span class="tag">ADMIN</span></a><div class="actions"><button id="notifications" class="quiet">Email alerts</button><a class="quiet" href="/cdn-cgi/access/logout">Sign out ↗</a></div></header>
   <main>
     <section class="intro"><div><p class="eyebrow">A LITTLE INTEREST. A BIG BEGINNING.</p><h1>Your next launch starts here<span>.</span></h1><p class="muted">One home for everyone waiting on what you build next.</p></div><button id="new-project" class="primary">＋ New project</button></section>
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
@@ -30,4 +30,5 @@
   <dialog id="integration-dialog" class="wide"><div class="dialog-title"><h2>Connect your frontend</h2><button class="close" data-close aria-label="Close">×</button></div><p class="muted">A public site key and a single endpoint. No server API key.</p><label>Project endpoint<div class="copy-row"><input id="endpoint" readonly><button id="copy-endpoint">Copy</button></div></label><div id="hostname-note" class="notice"></div><p class="muted">Place this form on an allowed origin. Turnstile action and hostname are verified on every submission.</p><pre><code id="snippet"></code></pre><div class="dialog-actions"><button id="copy-snippet" class="primary">Copy integration snippet</button></div></dialog>
   <dialog id="export-dialog"><div class="dialog-title"><h2>Export subscribers</h2><button class="close" data-close aria-label="Close">×</button></div><p class="muted">Includes the current project and filters. All pages are downloaded into one file. Large exports may use significant browser memory.</p><div class="dialog-actions"><button data-format="csv">Download CSV</button><button data-format="json" class="primary">Download JSON</button></div><p id="export-status" role="status"></p></dialog>
   <dialog id="subscriber-dialog"><div class="dialog-title"><h2>Subscriber details</h2><button class="close" data-close aria-label="Close">×</button></div><pre id="subscriber-detail"></pre></dialog>
+  <dialog id="notification-dialog"><div class="dialog-title"><h2>Signup email alerts</h2><button class="close" data-close aria-label="Close">×</button></div><p class="muted">One notification for each new registration. Duplicate signups stay silent.</p><p id="notification-details"></p><p id="notification-test-status" role="status"></p><div class="dialog-actions"><button id="send-notification-test" class="primary">Send test email</button></div></dialog>
 </body></html>

@@ -7,6 +7,10 @@ export interface Env {
   ACCESS_TEAM_DOMAIN: string;
   ACCESS_AUD: string;
   ADMIN_EMAILS: string;
+  SIGNUP_EMAIL?: SendEmail;
+  NOTIFY_EMAIL_TO?: string;
+  NOTIFY_EMAIL_FROM?: string;
+  NOTIFY_ADMIN_URL?: string;
 }
 export interface ProjectRow {
   slug: string; name: string; description: string; allowed_origins: string;

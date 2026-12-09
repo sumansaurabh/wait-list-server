@@ -6,6 +6,7 @@ import { consumeLimit, csvCell, digest, ipKey, validateAdmin, verifyTurnstile } 
 import { encodeCursor, subscriberQuery } from './query';
 import { readJSON } from './http';
 import { connectorRoutes, connectorAdmin } from './connector';
+import { deliverNotifications, notificationsEnabled, notificationAdmin } from './notifications';
 import dashboard from './ui/index.html';
 import styles from './ui/styles.css';
 import dashboardJS from './ui/dashboard.txt';
@@ -40,6 +41,7 @@ export function createApp(authenticateAdmin: typeof validateAdmin = validateAdmi
   });
 
   app.route('/admin/api/connector-tokens', connectorAdmin);
+  app.route('/admin/api/notifications', notificationAdmin);
   app.route('/', connectorRoutes);
 
   app.get('/', c => c.redirect('/admin/'));
@@ -88,9 +90,14 @@ export function createApp(authenticateAdmin: typeof validateAdmin = validateAdmi
       .bind(await digest(v.token), Math.floor(Date.now() / 1000) + 600).first();
     if (!consumed) return c.json({ error: 'Invalid verification. Please try again.' }, 400);
     // Recheck active status in the insert to handle concurrent archive operations.
-    await c.env.DB.prepare(`INSERT INTO subscribers (id, project, email, name, metadata, source, origin)
+    const id = crypto.randomUUID();
+    const insert = c.env.DB.prepare(`INSERT INTO subscribers (id, project, email, name, metadata, source, origin)
       SELECT ?, slug, ?, ?, ?, ?, ? FROM projects WHERE slug = ? AND status = 'active'
-      ON CONFLICT(project, email) DO NOTHING`).bind(crypto.randomUUID(), v.email, v.name, v.metadata, v.source, c.req.header('Origin')!, project).run();
+      ON CONFLICT(project, email) DO NOTHING RETURNING id`).bind(id, v.email, v.name, v.metadata, v.source, c.req.header('Origin')!, project);
+    if (notificationsEnabled(c.env)) {
+      const result = await c.env.DB.batch([insert, c.env.DB.prepare('INSERT INTO signup_notifications (id, subscriber_id) SELECT id, id FROM subscribers WHERE id = ?').bind(id)]);
+      if (result[0].results.length) c.executionCtx.waitUntil(deliverNotifications(c.env, id).catch(() => {}));
+    } else await insert.run();
     return c.json(success, 200);
   });
 
@@ -178,10 +185,11 @@ const app = createApp();
 export async function cleanup(db: D1Database, now = Math.floor(Date.now() / 1000)) {
   await db.batch([
     db.prepare('DELETE FROM rate_limits WHERE key IN (SELECT key FROM rate_limits WHERE expires_at < ? LIMIT 5000)').bind(now),
-    db.prepare('DELETE FROM captcha_tokens WHERE hash IN (SELECT hash FROM captcha_tokens WHERE expires_at < ? LIMIT 5000)').bind(now)
+    db.prepare('DELETE FROM captcha_tokens WHERE hash IN (SELECT hash FROM captcha_tokens WHERE expires_at < ? LIMIT 5000)').bind(now),
+    db.prepare("DELETE FROM signup_notifications WHERE id IN (SELECT id FROM signup_notifications WHERE status = 'sent' AND sent_at < ? LIMIT 5000)").bind(new Date((now - 7 * 86400) * 1000).toISOString())
   ]);
 }
 export default {
   fetch: app.fetch,
-  scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) { ctx.waitUntil(cleanup(env.DB)); }
+  scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) { ctx.waitUntil(Promise.all([cleanup(env.DB), deliverNotifications(env)]).catch(() => {})); }
 } satisfies ExportedHandler<Env>;

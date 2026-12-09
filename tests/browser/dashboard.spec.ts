@@ -13,6 +13,8 @@ test.beforeEach(async ({ page }) => {
     if (path === '/admin/styles.css') return route.fulfill({ body: await readFile(resolve('src/ui/styles.css')), contentType: 'text/css' });
     if (path === '/admin/dashboard.js') return route.fulfill({ body: await readFile(resolve('src/ui/dashboard.txt')), contentType: 'text/javascript' });
     if (path === '/admin/api/config') return json({ api_base: url.origin, turnstile_site_key: 'public-site-key', turnstile_hostnames: ['example.com'] });
+    if (path === '/admin/api/notifications') return json({ enabled: true, recipient: 'owner@example.com', sender: 'waitlist@notify.example.com', pending: 0, failed: 0 });
+    if (path === '/admin/api/notifications/test' && req.method() === 'POST') return json({ status: 'sent' }, 202);
     if (path === '/admin/api/stats') return json({ subscribers: subscribers.length, active_projects: projects.filter(p => p.status === 'active').length, projects: projects.length });
     if (path === '/admin/api/projects' && req.method() === 'GET') return json({ projects, next: null });
     if (path === '/admin/api/projects' && req.method() === 'POST') { const p = req.postDataJSON(); projects.push({ ...p, status: 'active', signup_count: 0 }); return json(p, 201); }
@@ -48,4 +50,11 @@ test('searches, opens details, exports and deletes a subscriber', async ({ page 
   await page.getByRole('button', { name: 'Alex Morgan', exact: true }).click(); await expect(page.locator('#subscriber-detail')).toContainText('friend'); await page.locator('#subscriber-dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Export ↓' }).click(); const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Download JSON' }).click(); expect((await download).suggestedFilename()).toMatch(/\.json$/);
   await page.locator('#export-dialog').getByRole('button', { name: 'Close', exact: true }).click(); page.once('dialog', dialog => dialog.accept()); await page.getByRole('button', { name: 'Delete alex@example.com' }).click(); await expect(page.locator('#subscribers tr')).toHaveCount(0);
+});
+test('shows email configuration and sends a test notification', async ({ page }) => {
+  await page.goto('/admin/'); await page.getByRole('button', { name: 'Email alerts', exact: true }).click();
+  const dialog = page.locator('#notification-dialog'); await expect(dialog).toContainText('owner@example.com');
+  await dialog.getByRole('button', { name: 'Send test email', exact: true }).click();
+  await expect(dialog).toContainText('Test email accepted for delivery');
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click(); await expect(dialog).not.toBeVisible();
 });

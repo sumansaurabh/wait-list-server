@@ -5,11 +5,12 @@ import { parseEnv } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { hostnames, root } from './lib.mjs';
+import { notificationConfig } from './notification-config.mjs';
 
 export const configKeys = [
   'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'ADMIN_EMAILS', 'TURNSTILE_HOSTNAMES',
   'WORKER_NAME', 'ACCESS_TEAM_NAME', 'ACCESS_MANUAL', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD',
-  'ACCESS_APPLICATION_ID', 'CUSTOM_DOMAIN', 'CUSTOM_DOMAIN_ZONE_ID'
+  'ACCESS_APPLICATION_ID', 'CUSTOM_DOMAIN', 'CUSTOM_DOMAIN_ZONE_ID', 'NOTIFY_EMAIL_TO', 'NOTIFY_EMAIL_FROM'
 ];
 export const requiredKeys = ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'ADMIN_EMAILS', 'TURNSTILE_HOSTNAMES'];
 
@@ -70,6 +71,8 @@ export function validateConfiguration(config) {
     catch { reject('CUSTOM_DOMAIN', 'Use one lowercase DNS hostname.'); }
     if (!/^[a-f0-9]{32}$/i.test(config.CUSTOM_DOMAIN_ZONE_ID || '')) reject('CUSTOM_DOMAIN_ZONE_ID', 'A custom domain requires its 32-character zone ID.');
   }
+  try { notificationConfig(config, 'https://waitroom.example.com'); }
+  catch (e) { reject('NOTIFY_EMAIL_TO/NOTIFY_EMAIL_FROM', e.message); }
   return { missing, invalid };
 }
 

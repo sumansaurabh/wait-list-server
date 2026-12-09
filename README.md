@@ -24,6 +24,7 @@ The agent handles commands, dependencies, Cloudflare navigation, and deployment.
 - Project archiving and copyable frontend signup forms.
 - Server-side CAPTCHA checks, IP/project rate limits, and Access JWT validation.
 - Read-only MCP tools and connector APIs for recent signups, projects, and totals.
+- Optional email alerts for new signups, with queued retries and a dashboard test button.
 
 ```mermaid
 flowchart LR

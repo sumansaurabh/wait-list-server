@@ -138,6 +138,18 @@ $('#filters').onsubmit = guarded(async e => { e.preventDefault(); state.filters 
 $('#filters').onreset = guarded(async () => { state.filters = new URLSearchParams(); resetPages(); await loadSubscribers(); });
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 $('#export').onclick = () => { $('#export-status').textContent = ''; $('#export-dialog').showModal(); };
+$('#notifications').onclick = guarded(async () => {
+  const data = await api('/notifications');
+  $('#notification-details').textContent = data.enabled ? `To: ${data.recipient} · From: ${data.sender}. Pending: ${data.pending}. Failed: ${data.failed}.` : 'Email alerts are not configured. Ask your agent to verify your recipient and set up a sender domain.';
+  $('#send-notification-test').disabled = !data.enabled;
+  $('#notification-test-status').textContent = '';
+  $('#notification-dialog').showModal();
+});
+$('#send-notification-test').onclick = guarded(async () => {
+  const button = $('#send-notification-test'); button.disabled = true;
+  try { const result = await api('/notifications/test', { method: 'POST', body: '{}' }); $('#notification-test-status').textContent = result.status === 'sent' ? 'Test email accepted for delivery. Check your inbox and spam folder.' : 'Test email is queued for retry. Check your sender domain and recipient verification.'; }
+  finally { button.disabled = false; }
+});
 document.querySelectorAll('[data-format]').forEach(b => b.onclick = async () => {
   const buttons = document.querySelectorAll('[data-format]'); buttons.forEach(b => b.disabled = true);
   const format = b.dataset.format; let cursor = null, pages = 0, total = 0, snapshot = null; const chunks = format === 'json' ? ['['] : [];

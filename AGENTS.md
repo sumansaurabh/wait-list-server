@@ -31,6 +31,7 @@ Use `node scripts/setup.mjs --deploy` again for updates or failed-run recovery. 
 | --- | --- |
 | Production API, admin routes, security | `src/index.ts`, `src/security.ts`, `src/validation.ts` |
 | Read-only MCP/REST connectors, token management | `src/connector.ts`, `scripts/connector.mjs`, `scripts/mcp-stdio.mjs`, `MCP.md` |
+| Signup email alerts, retries and sender configuration | `src/notifications.ts`, `scripts/notification-config.mjs`, `OPERATIONS.md` |
 | Dashboard | `src/ui/` |
 | Loopback-only development entry | `src/dev.ts`, `wrangler.dev.json` |
 | Database schema | `migrations/` |
